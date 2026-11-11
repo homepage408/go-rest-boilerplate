@@ -13,3 +13,8 @@ func NewAuthUSecase(r authRepo.AuthRepository) AuthUsecase {
 		AuthRepository: r,
 	}
 }
+
+func (u *AuthUsecase) Register() error {
+
+	return nil
+}

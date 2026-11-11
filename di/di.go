@@ -4,21 +4,29 @@ import (
 	"context"
 
 	"github.com/homepage408/go-rest-boilerplate/config"
+	handler "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/handlers"
+	validator "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/validator"
 	infrastructure "github.com/homepage408/go-rest-boilerplate/internal/infrastructure"
+	repository "github.com/homepage408/go-rest-boilerplate/internal/repository"
+	sqlc "github.com/homepage408/go-rest-boilerplate/internal/repository/postgres"
+	usecase "github.com/homepage408/go-rest-boilerplate/internal/usecase"
 	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/redis/go-redis/v9"
 )
 
 // dependency injection
-
 type Application struct {
-	Cfg   config.Config
-	DB    *pgxpool.Pool
-	Redis *redis.Client
-	MQ    *amqp.Connection
+	Cfg       config.Config
+	DB        *pgxpool.Pool
+	Redis     *redis.Client
+	MQ        *amqp.Connection
+	Validator *validator.Validator
 	// logger logger.Logger
 	// routes *Routes // HTTP + GraphQL routes
+
+	//handler
+	Handler
 }
 
 func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
@@ -27,6 +35,9 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
+	// validator
+	validator := validator.New()
 
 	// Redis
 	// _, err = infrastructure.InitRedis(ctx, cfg.Redis.URL)
@@ -40,9 +51,16 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	// 	return nil, nil, err
 	// }
 
+	queries := sqlc.New(db)
+
+	AuthRepository := repository.NewAuth(queries)
+	AuthUsecase := usecase.NewAuthUSecase(AuthRepository)
+	AuthHandler := handler.NewAuthHandler(AuthUsecase, validator)
+
 	app := &Application{
-		Cfg: cfg,
-		DB:  db,
+		Cfg:       cfg,
+		DB:        db,
+		Validator: validator,
 		// redis: redis,
 		// mq:    rabbitMq.Conn,
 	}
