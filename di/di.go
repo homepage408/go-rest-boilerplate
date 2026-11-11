@@ -13,10 +13,10 @@ import (
 // dependency injection
 
 type Application struct {
-	cfg   config.Config
-	db    *pgxpool.Pool
-	redis *redis.Client
-	mq    *amqp.Connection
+	Cfg   config.Config
+	DB    *pgxpool.Pool
+	Redis *redis.Client
+	MQ    *amqp.Connection
 	// logger logger.Logger
 	// routes *Routes // HTTP + GraphQL routes
 }
@@ -41,8 +41,8 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	// }
 
 	app := &Application{
-		cfg: cfg,
-		db:  db,
+		Cfg: cfg,
+		DB:  db,
 		// redis: redis,
 		// mq:    rabbitMq.Conn,
 	}
