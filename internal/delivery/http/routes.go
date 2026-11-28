@@ -17,7 +17,7 @@ func NewRouter(di *di.Application) *gin.Engine {
 		// Users routes
 		auth := v1.Group("/auth")
 		{
-			// users.POST("/register", userHandler.Register)
+			auth.POST("/register", di.Handler.Register)
 			auth.POST("/login")
 		}
 	}

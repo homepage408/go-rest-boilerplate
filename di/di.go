@@ -26,7 +26,7 @@ type Application struct {
 	// routes *Routes // HTTP + GraphQL routes
 
 	//handler
-	Handler
+	Handler *handler.AuthHandler
 }
 
 func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
@@ -63,6 +63,9 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 		Validator: validator,
 		// redis: redis,
 		// mq:    rabbitMq.Conn,
+
+		// Handler
+		Handler: &AuthHandler,
 	}
 
 	cleanup := func() {

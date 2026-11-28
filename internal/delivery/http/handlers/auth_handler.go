@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	req "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/dto"
 	response "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/dto/response"
 	"github.com/homepage408/go-rest-boilerplate/internal/delivery/http/validator"
+	validation "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/validator"
 	authUsecase "github.com/homepage408/go-rest-boilerplate/internal/usecase"
 )
 
@@ -13,8 +16,6 @@ type AuthHandler struct {
 	AuthUsecase authUsecase.AuthUsecase
 	validator   *validator.Validator
 }
-
-type dataResponse struct{}
 
 func NewAuthHandler(u authUsecase.AuthUsecase, valid *validator.Validator) AuthHandler {
 	return AuthHandler{
@@ -25,19 +26,46 @@ func NewAuthHandler(u authUsecase.AuthUsecase, valid *validator.Validator) AuthH
 
 func (h *AuthHandler) Login(c *gin.Context) {
 
-	data := dataResponse{}
-
-	c.JSON(http.StatusOK, response.SuccessResponse[dataResponse]{
+	c.JSON(http.StatusOK, response.SuccessResponse[any]{
 		Success: true,
 		Message: "Success",
-		Data:    data,
 	})
 }
 
 func (h *AuthHandler) Register(c *gin.Context) {
 
-	c.JSON(http.StatusOK, response.SuccessResponse[dataResponse]{
+	var jsonRegisterUser req.RegisterUser
+
+	// requset json to struc
+	if err := c.ShouldBindJSON(&jsonRegisterUser); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.validator.Validate(jsonRegisterUser); err != nil {
+		c.JSON(http.StatusOK, response.ErrorResponse{
+			Success: false,
+			Message: "Validation failed",
+			Errors:  validation.FormatErrors(err),
+		})
+		return
+	}
+
+	// panggil ke usecase
+	err := h.AuthUsecase.Register(c, jsonRegisterUser)
+	if err != nil {
+		c.JSON(http.StatusOK, response.ErrorResponse{
+			Success: false,
+			Message: "Errorr",
+			Errors:  validation.FormatErrors(err),
+		})
+		return
+	}
+
+	fmt.Println("Request JSon", jsonRegisterUser)
+
+	c.JSON(http.StatusOK, response.SuccessResponse[any]{
 		Success: true,
-		Message: "Success",
+		Message: "Success to register",
 	})
 }
