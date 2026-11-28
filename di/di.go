@@ -31,7 +31,7 @@ type Application struct {
 
 func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	// database
-	db, err := infrastructure.InitDB(ctx, cfg.Database.DSN)
+	db, err := infrastructure.InitDB(ctx, cfg.Database)
 	if err != nil {
 		return nil, nil, err
 	}

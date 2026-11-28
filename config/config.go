@@ -18,7 +18,11 @@ type ServerConfig struct {
 }
 
 type PostgresConfig struct {
-	DSN          string `mapstructure:"dsn"`
+	Host         string `mapstructure:"host"`
+	Port         string `mapstructure:"port"`
+	User         string `mapstructure:"user"`
+	Password     string `mapstructure:"password"`
+	DBName       string `mapstructure:"dbname"`
 	MaxOpenConns int
 	MaxIdleConns int
 }
@@ -66,7 +70,7 @@ func Load() (*Config, error) {
 	}
 
 	// database
-	cfg.Database.DSN = os.Getenv("DATABASE_URL")
+	// cfg.Database.DSN = os.Getenv("DATABASE_URL")
 
 	// apps
 	cfg.Server.AppName = os.Getenv("APP_NAME")

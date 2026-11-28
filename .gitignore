@@ -27,6 +27,7 @@ go.work.sum
 # env file
 .env
 
+plan.md
 # Editor/IDE
 # .idea/
 # .vscode/
