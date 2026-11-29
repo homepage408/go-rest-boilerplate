@@ -1,33 +1,25 @@
 package http
 
 import (
-	"fmt"
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 	"github.com/homepage408/go-rest-boilerplate/di"
 )
 
 func NewRouter(di *di.Application) *gin.Engine {
-	router := gin.Default()
+	router := gin.New()
+	router.Use(gin.Logger(), gin.Recovery())
+
+	router.GET("/", di.HealthHandler.Root)
+	router.GET("/health", di.HealthHandler.Health)
 
 	v1 := router.Group("/api/v1")
-
 	{
-		// Users routes
 		auth := v1.Group("/auth")
 		{
 			auth.POST("/register", di.Handler.Register)
-			auth.POST("/login")
+			auth.POST("/login", di.Handler.Login)
 		}
 	}
-
-	router.GET("/", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, gin.H{"message": fmt.Sprintf("Hello %s", di.Cfg.Server.AppName)})
-	})
-	router.GET("/health", func(ctx *gin.Context) {
-		ctx.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
 
 	return router
 }

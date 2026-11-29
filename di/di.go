@@ -26,7 +26,8 @@ type Application struct {
 	// routes *Routes // HTTP + GraphQL routes
 
 	//handler
-	Handler *handler.AuthHandler
+	Handler       *handler.AuthHandler
+	HealthHandler *handler.HealthHandler
 }
 
 func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
@@ -56,6 +57,7 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	AuthRepository := repository.NewAuth(queries)
 	AuthUsecase := usecase.NewAuthUSecase(AuthRepository)
 	AuthHandler := handler.NewAuthHandler(AuthUsecase, validator)
+	HealthHandler := handler.NewHealthHandler(cfg, db)
 
 	app := &Application{
 		Cfg:       cfg,
@@ -65,7 +67,8 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 		// mq:    rabbitMq.Conn,
 
 		// Handler
-		Handler: &AuthHandler,
+		Handler:       &AuthHandler,
+		HealthHandler: HealthHandler,
 	}
 
 	cleanup := func() {
