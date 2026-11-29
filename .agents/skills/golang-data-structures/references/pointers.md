@@ -1,10 +1,10 @@
-# Pointer Types Deep Dive
+# Pointer Types Deep Dive (Go 1.26)
 
 ## Table of Contents
 
 - [Regular Pointers (`*T`)](#regular-pointers-t)
   - [Stack vs Heap (Escape Analysis)](#stack-vs-heap-escape-analysis)
-  - [`new(T)` vs `&T{}`](#newt-vs-t)
+  - [`new(expr)` — Inline Pointer Initialization (Go 1.26)](#newexpr--inline-pointer-initialization-go-126)
 - [`unsafe.Pointer`](#unsafepointer)
   - [The 6 Valid Patterns (from the Go spec)](#the-6-valid-patterns-from-the-go-spec)
   - [Critical Rule: NEVER Store `uintptr` Across Statements](#critical-rule-never-store-uintptr-across-statements)
@@ -33,14 +33,74 @@ func escapes() *int {
 
 Use `go build -gcflags="-m"` to see escape analysis decisions. Heap allocations add GC pressure — avoid unnecessary escapes in hot paths.
 
+**Go 1.26 improvement:** The Green Tea GC (now default) handles escaped allocations more efficiently, but avoiding unnecessary escapes is still best practice.
+
+### `new(expr)` — Inline Pointer Initialization (Go 1.26)
+
+Go 1.26 extends the built-in `new` function to accept an expression that specifies the initial value:
+
+```go
+// Before Go 1.26 — required temporary variable
+val := "hello"
+ptr := &val
+
+// Or helper function
+func ptr[T any](v T) *T { return &v }
+p := ptr("hello")
+
+// Go 1.26 — inline initialization
+p := new("hello")     // *string pointing to "hello"
+n := new(42)          // *int pointing to 42
+t := new(time.Now())  // *time.Time pointing to current time
+```
+
+#### Practical Use Cases in Gin + sqlc
+
+```go
+// Optional DTO fields for PATCH endpoints
+type UpdateProfileRequest struct {
+    Name  *string `json:"name"`
+    Phone *string `json:"phone"`
+    Bio   *string `json:"bio"`
+}
+
+// Go 1.26: construct test data cleanly
+req := UpdateProfileRequest{
+    Name:  new("John Doe"),
+    Phone: new("+62812345678"),
+}
+
+// Constructing pgtype values for sqlc params
+func toPGText(s string) pgtype.Text {
+    return pgtype.Text{String: s, Valid: true}
+}
+
+func toPGTextPtr(s *string) pgtype.Text {
+    if s == nil {
+        return pgtype.Text{Valid: false}
+    }
+    return pgtype.Text{String: *s, Valid: true}
+}
+
+// Building sqlc params with new(expr) for computed values
+params := postgres.CreateOrderParams{
+    OrderNumber: new(generateOrderNumber()), // Go 1.26
+    // ... vs the old way:
+    // num := generateOrderNumber()
+    // OrderNumber: &num,
+}
+```
+
 ### `new(T)` vs `&T{}`
 
-Both allocate and return a pointer. `&T{}` is preferred because it allows field initialization:
+Both allocate and return a pointer. `&T{}` is preferred for struct initialization because it allows field initialization:
 
 ```go
 p := new(Point)       // *Point with zero values
 p := &Point{X: 1}     // *Point with initialized fields — preferred
 ```
+
+With Go 1.26's `new(expr)`, `new` becomes useful for scalar pointer initialization too.
 
 ## `unsafe.Pointer`
 
@@ -101,6 +161,8 @@ p := unsafe.Pointer(uintptr(unsafe.Pointer(&x)) + offset)
 
 These are safer than manual `uintptr` arithmetic because they keep values as pointers (visible to GC) throughout.
 
+**Note for Gin + sqlc projects:** You should almost never need `unsafe.Pointer` in a typical REST API. If you're reaching for it, reconsider your data model or use pgx's native type conversion instead.
+
 ## `weak.Pointer[T]` (Go 1.24+)
 
 A weak pointer holds a reference to an object without preventing garbage collection. When the GC reclaims the object, `Value()` returns `nil`.
@@ -120,6 +182,33 @@ if p := w.Value(); p != nil {
 
 - **Deduplication caches** — intern equivalent values without preventing GC
 - **Automatic cache eviction** — cached objects evict when no strong references remain
+- **In a REST API:** Cache frequently queried but rarely changed data (e.g., product categories, permissions)
+
+```go
+// Weak-reference cache for frequently accessed data
+type WeakCache[K comparable, V any] struct {
+    mu    sync.RWMutex
+    items map[K]weak.Pointer[V]
+}
+
+func (c *WeakCache[K, V]) Get(key K) (*V, bool) {
+    c.mu.RLock()
+    defer c.mu.RUnlock()
+    if wp, ok := c.items[key]; ok {
+        if v := wp.Value(); v != nil {
+            return v, true
+        }
+        // Entry was collected — clean up lazily
+    }
+    return nil, false
+}
+
+func (c *WeakCache[K, V]) Set(key K, value *V) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    c.items[key] = weak.Make(value)
+}
+```
 
 ### `runtime.AddCleanup` vs `runtime.SetFinalizer`
 
@@ -129,3 +218,13 @@ Prefer `runtime.AddCleanup` (Go 1.24+) over `runtime.SetFinalizer`:
 - Cleanup function receives a value, not a pointer to the collected object
 - No risk of resurrecting the object
 - Works correctly with weak pointers
+
+```go
+// Register cleanup for a cached resource
+func cacheUser(u *postgres.User) {
+    cache.Set(u.ID, u)
+    runtime.AddCleanup(u, func(id uuid.UUID) {
+        cache.Remove(id) // clean up map entry when user is GC'd
+    }, u.ID)
+}
+```
