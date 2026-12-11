@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
+	"github.com/homepage408/go-rest-boilerplate/config"
 	dto "github.com/homepage408/go-rest-boilerplate/internal/delivery/http/dto"
+	infrastructure "github.com/homepage408/go-rest-boilerplate/internal/infrastructure"
 	authRepo "github.com/homepage408/go-rest-boilerplate/internal/repository"
 	db "github.com/homepage408/go-rest-boilerplate/internal/repository/postgres"
 	psswd "github.com/homepage408/go-rest-boilerplate/pkg/password"
@@ -15,12 +18,67 @@ import (
 
 type AuthUsecase struct {
 	AuthRepository authRepo.AuthRepository
+	Config         config.Config
 }
 
-func NewAuthUSecase(r authRepo.AuthRepository) AuthUsecase {
+func NewAuthUSecase(r authRepo.AuthRepository, cfg *config.Config) AuthUsecase {
 	return AuthUsecase{
 		AuthRepository: r,
+		Config:         *cfg,
 	}
+}
+
+func (u *AuthUsecase) Login(ctx context.Context, params dto.LoginRequest) (dto.LoginResponse, error) {
+	var (
+		response  dto.LoginResponse
+		sessionID uuid.UUID
+	)
+
+	// check user by email
+	user, err := u.AuthRepository.GetUserByEmail(ctx, strings.ToLower(params.Email))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return response, fmt.Errorf("user not found: %w", err)
+		} else {
+			return response, fmt.Errorf("failed to get user by email: %w", err)
+		}
+	}
+	// password validation
+	_, err = psswd.VerifyPassword(user.PasswordHash, params.Password)
+	if err != nil {
+		return response, fmt.Errorf("invalid password: %w", err)
+	}
+
+	// create token
+	jwt := infrastructure.JWT{
+		SecretKey:           u.Config.Token.JWTSecret,
+		ExpiresAccessToken:  u.Config.Token.JWTExpiry,
+		ExpiresRefreshToken: u.Config.Token.JWTRefreshExpiry,
+	}
+
+	accessToken, err := jwt.GenerateAccessToken(user.ID.String(), sessionID.String())
+	if err != nil {
+		return response, fmt.Errorf("failed to generate access token: %w", err)
+	}
+	refreshToken, err := jwt.GenerateRefreshToken(user.ID.String(), sessionID.String())
+	if err != nil {
+		return response, fmt.Errorf("failed to generate refresh token: %w", err)
+	}
+
+	response = dto.LoginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		TokenType:    "Bearer",
+		ExpiresIn:    int(jwt.ExpiresAccessToken.Seconds()),
+		User: dto.User{
+			ID:            user.ID.String(),
+			Name:          user.FullName,
+			Email:         user.Email,
+			EmailVerified: user.EmailVerifiedAt.Valid,
+		},
+	}
+
+	return response, nil
 }
 
 func (u *AuthUsecase) Register(ctx context.Context, params dto.RegisterUser) (dto.RegisterUserRow, error) {

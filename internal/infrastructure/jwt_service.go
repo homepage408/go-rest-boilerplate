@@ -33,7 +33,7 @@ func (j *JWT) GenerateRefreshToken(userID, sessionID string) (string, error) {
 		"sub": userID,
 		"sid": sessionID,
 		"typ": "refresh",
-		"exp": jwt.NewNumericDate(time.Now().Add(j.ExpiresAccessToken)),
+		"exp": jwt.NewNumericDate(time.Now().Add(j.ExpiresRefreshToken)),
 	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return t.SignedString([]byte(j.SecretKey))

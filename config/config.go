@@ -3,11 +3,13 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
 
 	duration "github.com/homepage408/go-rest-boilerplate/pkg/duration"
+	helper "github.com/homepage408/go-rest-boilerplate/pkg/helper"
 	"github.com/joho/godotenv"
 )
 
@@ -71,18 +73,57 @@ func Load() (*Config, error) {
 	}
 
 	// database
-	// cfg.Database.DATABASE_URL = os.Getenv("DATABASE_URL")
-	dbPort, err := strconv.Atoi(os.Getenv("DATABASE_PORT"))
+	cfg.Database.URI = os.Getenv("DATABASE_URL")
+
+	if cfg.Database.URI != "" {
+		if _, err := url.Parse(cfg.Database.URI); err != nil {
+			return cfg, fmt.Errorf("'DATABASE_URL' tidak valid: %w", err)
+		}
+	}
+
+	if cfg.Database.Host, err = helper.RequireEnv("DATABASE_HOST"); err != nil {
+		return cfg, err
+	}
+	if cfg.Database.DBName, err = helper.RequireEnv("DATABASE_NAME"); err != nil {
+		return cfg, err
+	}
+	if cfg.Database.User, err = helper.RequireEnv("DATABASE_USER"); err != nil {
+		return cfg, err
+	}
+	if cfg.Database.Password, err = helper.RequireEnv("DATABASE_PASSWORD"); err != nil {
+		return cfg, err
+	}
+
+	portStr, err := helper.RequireEnv("DATABASE_PORT")
 	if err != nil {
-		return cfg, errors.New("failed to parse 'PORT': invalid integer format")
+		return cfg, err
+	}
+	dbPort, err := strconv.Atoi(portStr)
+	if err != nil {
+		return cfg, fmt.Errorf("'DATABASE_PORT' (%q) bukan angka valid: %w", portStr, err)
+	}
+	if dbPort < 1 || dbPort > 65535 {
+		return cfg, fmt.Errorf("'DATABASE_PORT' (%d) di luar range 1-65535", dbPort)
 	}
 	cfg.Database.Port = dbPort
-	cfg.Database.DBName = os.Getenv("DATABASE_NAME")
-	cfg.Database.User = os.Getenv("DATABASE_USER")
-	cfg.Database.Password = os.Getenv("DATABASE_PASSWORD")
-	cfg.Database.URI = os.Getenv("DATABASE_URL")
-	cfg.Database.MaxOpenConns = 20
-	cfg.Database.MaxIdleConns = 10
+
+	cfg.Database.MaxOpenConns, err = helper.ParseIntEnv("DATABASE_MAX_OPEN_CONNS", 20)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Database.MaxIdleConns, err = helper.ParseIntEnv("DATABASE_MAX_IDLE_CONNS", 10)
+	if err != nil {
+		return cfg, err
+	}
+	if cfg.Database.MaxOpenConns <= 0 {
+		return cfg, errors.New("'DATABASE_MAX_OPEN_CONNS' harus lebih dari 0")
+	}
+	if cfg.Database.MaxIdleConns < 0 {
+		return cfg, errors.New("'DATABASE_MAX_IDLE_CONNS' tidak boleh negatif")
+	}
+	if cfg.Database.MaxIdleConns > cfg.Database.MaxOpenConns {
+		return cfg, errors.New("'DATABASE_MAX_IDLE_CONNS' tidak boleh lebih besar dari 'DATABASE_MAX_OPEN_CONNS'")
+	}
 
 	// apps
 	cfg.Server.AppName = os.Getenv("APP_NAME")
@@ -94,26 +135,8 @@ func Load() (*Config, error) {
 
 	// token
 	cfg.Token.JWTSecret = os.Getenv("JWT_SECRET")
-	jwtExpiryStr := os.Getenv("JWT_EXPIRY")
-	if jwtExpiryStr == "" {
-		jwtExpiryStr = "1h" // Default to 1 hour if not set
-	}
-
-	jwtExpiry, err := time.ParseDuration(jwtExpiryStr)
-	if err != nil {
-		return cfg, errors.New("failed to parse 'JWT_EXPIRY': invalid time duration format")
-	}
-	cfg.Token.JWTExpiry = jwtExpiry
-
-	jwtRefreshExpiryStr := os.Getenv("JWT_REFRESH_EXPIRY")
-	if jwtRefreshExpiryStr == "" {
-		jwtRefreshExpiryStr = "30d" // Default to 30 days if not set
-	}
-	jwtRefreshExpiry, err := duration.ParseDayDuration(jwtRefreshExpiryStr)
-	if err != nil {
-		return cfg, errors.New("failed to parse 'JWT_REFRESH_EXPIRY': invalid day duration format")
-	}
-	cfg.Token.JWTRefreshExpiry = jwtRefreshExpiry
+	cfg.Token.JWTExpiry = duration.ParseDuration("JWT_EXPIRY", 15*time.Minute)
+	cfg.Token.JWTRefreshExpiry = duration.ParseDuration("JWT_REFRESH_EXPIRY", 168*time.Hour)
 
 	return cfg, nil
 }

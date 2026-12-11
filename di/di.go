@@ -55,8 +55,8 @@ func New(ctx context.Context, cfg config.Config) (*Application, func(), error) {
 	queries := sqlc.New(db)
 
 	AuthRepository := repository.NewAuth(queries)
-	AuthUsecase := usecase.NewAuthUSecase(AuthRepository)
-	AuthHandler := handler.NewAuthHandler(AuthUsecase, validator)
+	AuthUsecase := usecase.NewAuthUSecase(AuthRepository, &cfg)
+	AuthHandler := handler.NewAuthHandler(AuthUsecase, validator, &cfg)
 	HealthHandler := handler.NewHealthHandler(cfg, db)
 
 	app := &Application{
