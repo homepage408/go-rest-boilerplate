@@ -39,7 +39,7 @@ INSERT INTO users (
     phone
 )
 VALUES (
-    lower($1),
+    $1,
     $2,
     $3,
     $4

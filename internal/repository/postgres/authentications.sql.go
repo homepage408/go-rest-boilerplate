@@ -21,7 +21,7 @@ INSERT INTO users (
     phone
 )
 VALUES (
-    lower($1),
+    $1,
     $2,
     $3,
     $4
@@ -38,7 +38,7 @@ RETURNING
 `
 
 type CreateUserParams struct {
-	Lower        string      `json:"lower"`
+	Email        string      `json:"email"`
 	PasswordHash string      `json:"password_hash"`
 	FullName     string      `json:"full_name"`
 	Phone        pgtype.Text `json:"phone"`
@@ -57,7 +57,7 @@ type CreateUserRow struct {
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
 	row := q.db.QueryRow(ctx, createUser,
-		arg.Lower,
+		arg.Email,
 		arg.PasswordHash,
 		arg.FullName,
 		arg.Phone,

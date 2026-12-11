@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -52,7 +51,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	}
 
 	// panggil ke usecase
-	err := h.AuthUsecase.Register(c, jsonRegisterUser)
+	data, err := h.AuthUsecase.Register(c, jsonRegisterUser)
 	if err != nil {
 		c.JSON(http.StatusOK, response.ErrorResponse{
 			Success: false,
@@ -62,10 +61,11 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 
-	fmt.Println("Request JSon", jsonRegisterUser)
+	// fmt.Println("Request JSon", jsonRegisterUser)
 
 	c.JSON(http.StatusOK, response.SuccessResponse[any]{
 		Success: true,
 		Message: "Success to register",
+		Data:    data,
 	})
 }
