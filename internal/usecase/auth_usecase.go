@@ -43,8 +43,13 @@ func (u *AuthUsecase) Login(ctx context.Context, params dto.LoginRequest) (dto.L
 			return response, fmt.Errorf("failed to get user by email: %w", err)
 		}
 	}
+
+	userPswdHash, err := psswd.HashPassword(params.Password)
+	if err != nil {
+		return response, fmt.Errorf("failed to hash password: %w", err)
+	}
 	// password validation
-	_, err = psswd.VerifyPassword(user.PasswordHash, params.Password)
+	_, err = psswd.VerifyPassword(user.PasswordHash, userPswdHash)
 	if err != nil {
 		return response, fmt.Errorf("invalid password: %w", err)
 	}

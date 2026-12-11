@@ -51,10 +51,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	// usecase
 	data, err := h.AuthUsecase.Login(c, jsonLoginReq)
 	if err != nil {
-		c.JSON(http.StatusOK, response.ErrorResponse{
+		c.JSON(http.StatusBadRequest, response.ErrorResponse{
 			Success: false,
 			Message: "Errorr",
-			Errors:  validation.FormatErrors(err),
+			Errors:  err.Error(),
 		})
 		return
 	}
