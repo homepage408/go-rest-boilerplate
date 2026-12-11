@@ -19,12 +19,13 @@ type ServerConfig struct {
 
 type PostgresConfig struct {
 	Host         string `mapstructure:"host"`
-	Port         string `mapstructure:"port"`
+	Port         int    `mapstructure:"port"`
 	User         string `mapstructure:"user"`
 	Password     string `mapstructure:"password"`
 	DBName       string `mapstructure:"dbname"`
 	MaxOpenConns int
 	MaxIdleConns int
+	URI          string
 }
 
 type RedisConfig struct {
@@ -70,7 +71,18 @@ func Load() (*Config, error) {
 	}
 
 	// database
-	// cfg.Database.DSN = os.Getenv("DATABASE_URL")
+	// cfg.Database.DATABASE_URL = os.Getenv("DATABASE_URL")
+	dbPort, err := strconv.Atoi(os.Getenv("DATABASE_PORT"))
+	if err != nil {
+		return cfg, errors.New("failed to parse 'PORT': invalid integer format")
+	}
+	cfg.Database.Port = dbPort
+	cfg.Database.DBName = os.Getenv("DATABASE_NAME")
+	cfg.Database.User = os.Getenv("DATABASE_USER")
+	cfg.Database.Password = os.Getenv("DATABASE_PASSWORD")
+	cfg.Database.URI = os.Getenv("DATABASE_URL")
+	cfg.Database.MaxOpenConns = 20
+	cfg.Database.MaxIdleConns = 10
 
 	// apps
 	cfg.Server.AppName = os.Getenv("APP_NAME")
@@ -79,9 +91,6 @@ func Load() (*Config, error) {
 		return cfg, errors.New("failed to parse 'PORT': invalid integer format")
 	}
 	cfg.Server.Port = port
-
-	cfg.Database.MaxOpenConns = 20
-	cfg.Database.MaxIdleConns = 10
 
 	// token
 	cfg.Token.JWTSecret = os.Getenv("JWT_SECRET")
